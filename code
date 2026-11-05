@@ -1,0 +1,51 @@
+
+DROP TABLE IF EXISTS schedule;
+DROP TABLE IF EXISTS buses;
+
+CREATE TABLE buses (
+    bus_code integer PRIMARY KEY,
+    bus_number character varying(20),
+    model character varying(100),
+    number_of_seats integer,
+    total_capacity integer,
+    year_of_production smallint,
+    maintenance_date date
+);
+
+CREATE TABLE schedule (
+    route_code integer PRIMARY KEY,
+    bus_code integer,
+    route_number character varying(10),
+    direction character varying(20),
+    departure_time time without time zone
+);
+
+
+INSERT INTO buses VALUES 
+(31, '756EA', 'ЛиАЗ', 30, 65, 2018, NULL),
+(29, '243BT', 'ЛиАЗ', 30, 65, 2018, NULL),
+(24, '872ET', 'ЛиАЗ', 30, 65, 2017, NULL),
+(23, '863HH', 'ЛиАЗ', 30, 65, 2017, NULL);
+
+
+INSERT INTO schedule VALUES 
+(1, 23, '275', '1', '08:00:00'),
+(2, 23, '275', '0', '09:30:00'),
+(3, 23, '375', '1', '11:00:00'),
+(4, 99, '275', '0', '12:30:00'),
+(5, 99, '275', '1', '14:00:00');
+
+SELECT 
+    b.bus_code AS "Код автобуса", 
+    b.bus_number AS "Номер", 
+    b.model AS "Модель", 
+    s.route_code AS "Код маршрута", 
+    s.route_number AS "Номер маршрута", 
+    s.direction AS "Направление", 
+    s.departure_time AS "Время"
+FROM buses b
+FULL OUTER JOIN schedule s ON b.bus_code = s.bus_code
+ORDER BY b.bus_code NULLS LAST;
+
+
+
