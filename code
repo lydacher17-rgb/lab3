@@ -1,51 +1,71 @@
+-- =====================================================================
+-- Лабораторная работа №3: Межтабличные связи (PostgreSQL) — Вариант 8
+-- =====================================================================
 
-DROP TABLE IF EXISTS schedule;
-DROP TABLE IF EXISTS buses;
+-- Шаг 1-2. Нарушение ссылочной целостности данных:
+-- Чтобы добавить позицию для несуществующего заказа (например, order_id = 9999),
+-- сначала необходимо временно отключить/удалить ограничение внешнего ключа (FOREIGN KEY) в таблице order_items:
+ALTER TABLE order_items DROP CONSTRAINT IF EXISTS fk_order_items_orders;
 
-CREATE TABLE buses (
-    bus_code integer PRIMARY KEY,
-    bus_number character varying(20),
-    model character varying(100),
-    number_of_seats integer,
-    total_capacity integer,
-    year_of_production smallint,
-    maintenance_date date
-);
+-- Добавляем запись с несуществующим номером заказа 9999:
+INSERT INTO order_items (item_id, order_id, product_id, quantity)
+VALUES (999, 9999, 1, 5);
 
-CREATE TABLE schedule (
-    route_code integer PRIMARY KEY,
-    bus_code integer,
-    route_number character varying(10),
-    direction character varying(20),
-    departure_time time without time zone
-);
+-- Также убедитесь, что в таблице orders есть хотя бы один "пустой" заказ без позиций:
+INSERT INTO orders (order_id, order_date, delivery_city, delivery_address, assembly_days)
+VALUES (8888, CURRENT_DATE, 'Москва', 'ул. Тестовая, д. 1', 1);
 
 
-INSERT INTO buses VALUES 
-(31, '756EA', 'ЛиАЗ', 30, 65, 2018, NULL),
-(29, '243BT', 'ЛиАЗ', 30, 65, 2018, NULL),
-(24, '872ET', 'ЛиАЗ', 30, 65, 2017, NULL),
-(23, '863HH', 'ЛиАЗ', 30, 65, 2017, NULL);
+-- Шаг 3. Левостороннее соединение (LEFT JOIN) — решает условие №1:
+-- Выводит ВСЕ заказы; если у заказа нет ни одной позиции (заказ 8888), поля order_items будут NULL (пустыми).
+SELECT
+    o.order_id,
+    o.order_date,
+    o.delivery_city,
+    oi.item_id,
+    oi.product_id,
+    oi.quantity
+FROM orders o
+LEFT JOIN order_items oi ON o.order_id = oi.order_id;
 
 
-INSERT INTO schedule VALUES 
-(1, 23, '275', '1', '08:00:00'),
-(2, 23, '275', '0', '09:30:00'),
-(3, 23, '375', '1', '11:00:00'),
-(4, 99, '275', '0', '12:30:00'),
-(5, 99, '275', '1', '14:00:00');
-
-SELECT 
-    b.bus_code AS "Код автобуса", 
-    b.bus_number AS "Номер", 
-    b.model AS "Модель", 
-    s.route_code AS "Код маршрута", 
-    s.route_number AS "Номер маршрута", 
-    s.direction AS "Направление", 
-    s.departure_time AS "Время"
-FROM buses b
-FULL OUTER JOIN schedule s ON b.bus_code = s.bus_code
-ORDER BY b.bus_code NULLS LAST;
+-- Шаг 4. Правостороннее соединение (RIGHT JOIN) — решает условие №2:
+-- Выводит ВСЁ содержимое заказов; если позиция относится к незарегистрированному заказу (9999), поля orders будут NULL.
+SELECT
+    o.order_id,
+    o.order_date,
+    o.delivery_city,
+    oi.item_id,
+    oi.product_id,
+    oi.quantity
+FROM orders o
+RIGHT JOIN order_items oi ON o.order_id = oi.order_id;
 
 
+-- Дополнительно: Полное внешнее соединение (FULL OUTER JOIN) — объединяет оба условия сразу:
+SELECT
+    o.order_id,
+    o.order_date,
+    oi.item_id,
+    oi.product_id,
+    oi.quantity
+FROM orders o
+FULL OUTER JOIN order_items oi ON o.order_id = oi.order_id;
 
+
+-- Шаг 5. Запрос, выявляющий нарушение ссылочной целостности данных ("осиротевшие" записи):
+SELECT oi.*
+FROM order_items oi
+LEFT JOIN orders o ON oi.order_id = o.order_id
+WHERE o.order_id IS NULL;
+
+
+-- Шаг 6. Восстановление ссылочной целостности данных:
+-- 1) Удаляем некорректные записи, ссылающиеся на несуществующие заказы:
+DELETE FROM order_items
+WHERE order_id NOT IN (SELECT order_id FROM orders);
+
+-- 2) Возвращаем ограничение внешнего ключа (FOREIGN KEY):
+ALTER TABLE order_items
+ADD CONSTRAINT fk_order_items_orders
+FOREIGN KEY (order_id) REFERENCES orders (order_id);
