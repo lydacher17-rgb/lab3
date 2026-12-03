@@ -1,13 +1,3 @@
-SELECT * FROM buses b 
-LEFT JOIN schedule s ON b.bus_code = s.bus_code;
 
-
-SELECT * FROM buses b 
-RIGHT JOIN schedule s ON b.bus_code = s.bus_code;
-
-
-SELECT s.* FROM schedule s
-LEFT JOIN buses b ON s.bus_code = b.bus_code
-WHERE b.bus_code IS NULL;
 
 
